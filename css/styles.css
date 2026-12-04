@@ -163,6 +163,17 @@ main> :nth-child(1) {
     gap: 0.25rem;
 }
 
+.pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+
+    .btn-standard { margin-top: 0; }
+}
+
 .sub-total-card {
     background-color: var(--primary-color);
     padding: 1rem;

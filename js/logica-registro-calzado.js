@@ -41,18 +41,37 @@ const CATEGORIES = [
     { id: 6, name: 'Infantil' },
 ];
 
-// ─── Category filter ──────────────────────────────────────────────────────────
+// ─── Category filter and pagination ───────────────────────────────────────────
+
+const PAGE_SIZE = 5;
+let currentPage = 1;
 
 const categoryFilter = document.getElementById('categoryFilter');
+const prevPageButton = document.getElementById('btnPrevPage');
+const nextPageButton = document.getElementById('btnNextPage');
 
 categoryFilter.append(...CATEGORIES.map(category => new Option(category.name)));
-categoryFilter.addEventListener('change', applyCategoryFilter);
+categoryFilter.addEventListener('change', () => goToPage(1));
+prevPageButton.addEventListener('click', () => goToPage(currentPage - 1));
+nextPageButton.addEventListener('click', () => goToPage(currentPage + 1));
 
-/** Hides the table rows whose category column doesn't match the selected one. */
-function applyCategoryFilter() {
-    document.querySelectorAll('.table-section tbody tr').forEach(row => {
-        row.hidden = categoryFilter.value !== '' && row.cells[1].textContent.trim() !== categoryFilter.value;
-    });
+function goToPage(page) {
+    currentPage = page;
+    renderTablePage();
+}
+
+/** Shows only the rows of the current page among those matching the selected category. */
+function renderTablePage() {
+    const rows = [...document.querySelectorAll('.table-section tbody tr')];
+    const matches = rows.filter(row => !categoryFilter.value || row.cells[1].textContent.trim() === categoryFilter.value);
+    const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+    currentPage = Math.min(currentPage, totalPages);
+    const visible = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+    rows.forEach(row => row.hidden = !visible.includes(row));
+    document.getElementById('pageInfo').textContent = `Página ${currentPage} de ${totalPages}`;
+    prevPageButton.disabled = currentPage === 1;
+    nextPageButton.disabled = currentPage === totalPages;
 }
 
 // ─── Form state ───────────────────────────────────────────────────────────────
@@ -1100,7 +1119,7 @@ mockFetchProducts() // ← backend: GET /api/products
             `;
             tbody.appendChild(tr);
         });
-        applyCategoryFilter();
+        renderTablePage();
 
         tbody.addEventListener('click', event => {
             const button = event.target.closest('[data-action][data-product-id]');
@@ -1341,6 +1360,7 @@ function mockDeleteProduct(product) {
     const inArray = products.find(p => p.id === product.id);
     if (inArray) inArray.is_active = false;
     document.querySelector(`[data-product-id="${product.id}"]`)?.closest('tr')?.remove();
+    renderTablePage();
 }
 
 // ─── Sync saved product (simula la re-consulta tras guardar) ──────────────────
@@ -1376,7 +1396,7 @@ function syncSavedProduct() {
         const categoryName = CATEGORIES.find(c => c.id === category_id)?.name ?? `Categoría ${category_id}`;
         row.cells[0].textContent = name;
         row.cells[1].textContent = categoryName;
-        applyCategoryFilter();
+        renderTablePage();
     }
 }
 
@@ -1431,5 +1451,5 @@ function appendRowsToInventoryTable(payload) {
             </button>
         </td>`;
     tableBody.appendChild(row);
-    applyCategoryFilter();
+    renderTablePage();
 }
