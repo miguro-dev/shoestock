@@ -973,42 +973,6 @@ function buildPayload() {
     };
 }
 
-// ─── Sync saved product ───────────────────────────────────────────────────────
-
-function syncSavedProduct() {
-    const nameInput = document.getElementById('modelName');
-    const categorySelect = document.getElementById('modelCategory');
-    const name = nameInput?.value.trim() ?? currentProduct.name;
-    const category_id = parseInt(categorySelect?.value) || currentProduct.category_id;
-
-    const variants = formState.variants.map(variant => ({
-        id: variant.serverId,
-        color: variant.color,
-        image_url: variant.originalImageUrl ?? null,
-        items: Object.entries(variant.sizes).map(([size, item]) => ({
-            id: item.serverId,
-            size,
-            barcode: item.barcode,
-            purchase_price: Number(item.buy),
-            sale_price: Number(item.sell),
-            stock: parseInt(item.stock) || 0,
-        })),
-    }));
-
-    const updated = { ...currentProduct, name, category_id, variants };
-    currentProduct = updated;
-    const idx = products.findIndex(p => p.id === updated.id);
-    if (idx !== -1) products[idx] = updated;
-
-    // Update the table row text (name + category)
-    const row = document.querySelector(`[data-product-id="${updated.id}"]`)?.closest('tr');
-    if (row) {
-        const categoryName = CATEGORIES.find(c => c.id === category_id)?.name ?? `Categoría ${category_id}`;
-        row.cells[0].textContent = name;
-        row.cells[1].textContent = categoryName;
-    }
-}
-
 // ─── Toast ────────────────────────────────────────────────────────────────────
 
 function showToast(message, type = 'success') {
@@ -1038,21 +1002,7 @@ function saveFootwear() {
     const payload = buildPayload();
 
     if (currentMode === 'edit') {
-        console.log('[ShoeStock] Payload a enviar a PUT /api/products/' + currentProduct.id + ':', JSON.stringify(payload, null, 2));
-        // Simulate success: stamp serverIds on new variants/items and update originalStock/originalImageUrl
-        for (const variant of formState.variants) {
-            if (!variant.serverId) {
-                variant.serverId = crypto.randomUUID(); // local stand-in until real backend assigns one
-            }
-            for (const item of Object.values(variant.sizes)) {
-                if (!item.serverId) {
-                    item.serverId = crypto.randomUUID();
-                }
-                item.originalStock = parseInt(item.stock) || 0;
-            }
-            variant.originalImageUrl = variant.imagePreview;
-        }
-        syncSavedProduct();
+        mockUpdateProduct(payload); // ← backend: PUT /api/products/{id}
         initialSnapshot = getFormSnapshot();
         currentMode = 'view';
         applyModeToModal();
@@ -1060,66 +1010,9 @@ function saveFootwear() {
         return;
     }
 
-    console.log("payload");
-    console.log(payload);
-    // No backend: simulate saving and add a row to the inventory table
-    console.log('[ShoeStock] Payload a enviar a POST /api/products:', JSON.stringify(payload, null, 2));
-    appendRowsToInventoryTable(payload);
+    mockCreateProduct(payload); // ← backend: POST /api/products
     closeModal();
     showToast('Calzado registrado exitosamente');
-}
-
-// TODO: invocar cuando exista el backend (409 STOCK_CHANGED)
-function showBackendError(error) {
-    if (error.code === 'STOCK_CHANGED') {
-        showErrors(['El stock cambió mientras editabas. Cierra y vuelve a abrir el producto para ver los datos actuales.']);
-    }
-}
-
-/** Agrega una fila al inventario visible luego de guardar un producto. */
-function appendRowsToInventoryTable(payload) {
-    const tableBody = document.querySelector('.table-section table tbody');
-    if (!tableBody) return;
-
-    const categoryNames = Object.fromEntries(CATEGORIES.map(category => [category.id, category.name]));
-    const categoryName = categoryNames[payload.category_id] ?? `Categoría ${payload.category_id}`;
-
-    const SVG_VER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-        <circle cx="12" cy="12" r="3"/>
-    </svg>`;
-
-    const SVG_EDITAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-    </svg>`;
-
-    const SVG_ELIMINAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-        <path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/>
-        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1 -12"/>
-        <path d="M9 7v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>
-    </svg>`;
-
-    const row = document.createElement('tr');
-    row.innerHTML = `
-        <td>${payload.name}</td>
-        <td>${categoryName}</td>
-        <td class="actions-cell">
-            <button class="btn-icon-sm" title="Ver detalle" aria-label="Ver detalle de ${payload.name}">
-                ${SVG_VER}
-            </button>
-            <button class="btn-icon-sm" title="Editar" aria-label="Editar ${payload.name}">
-                ${SVG_EDITAR}
-            </button>
-            <button class="btn-icon-sm danger" title="Eliminar" aria-label="Eliminar ${payload.name}">
-                ${SVG_ELIMINAR}
-            </button>
-        </td>`;
-    tableBody.appendChild(row);
 }
 
 // ─── Inventory table ──────────────────────────────────────────────────────────
@@ -1158,8 +1051,7 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
-fetch('../data/inventario.json')
-    .then(response => response.json())
+mockFetchProducts() // ← backend: GET /api/products
     .then(productosJson => {
         products = productosJson;
         const tbody = document.querySelector('.table-section table tbody');
@@ -1255,12 +1147,9 @@ function requestDeleteProduct(product, trigger) {
 }
 
 function deactivateProduct(product) {
-    console.log('[ShoeStock] DELETE /api/products/' + product.id);
     confirmOverlay.classList.remove('active');
     document.removeEventListener('keydown', trapDeleteConfirmFocus);
-    const inArray = products.find(p => p.id === product.id);
-    if (inArray) inArray.is_active = false;
-    document.querySelector(`[data-product-id="${product.id}"]`)?.closest('tr')?.remove();
+    mockDeleteProduct(product); // ← backend: DELETE /api/products/{id} (soft delete)
     const fallback = document.getElementById('btnAddProduct');
     (deleteTrigger?.isConnected ? deleteTrigger : fallback)?.focus();
     deleteTrigger = null;
@@ -1377,3 +1266,153 @@ document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
         });
     }
 });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API
+// ═══════════════════════════════════════════════════════════════════════════════
+// Todo lo que está debajo SIMULA al servidor y debe ser sustituido por llamadas
+// reales (fetch/axios) cuando el backend esté disponible. El resto del archivo
+// (formulario, modos, validaciones, payloads, tabla) NO debe cambiar, salvo que
+// el contrato de la API cambie. Ver README.md, sección "7. Integración Frontend ↔ Backend".
+//
+// Cómo migrar, función por función:
+//   mockFetchProducts  → GET    /api/products        (devolver solo is_active = true)
+//   mockCreateProduct  → POST   /api/products        (body = payload de buildPayload)
+//   mockUpdateProduct  → PUT    /api/products/{id}    (body = payload de buildPayload)
+//   mockDeleteProduct  → DELETE /api/products/{id}    (borrado lógico: is_active = FALSE)
+//
+// Al conectar el backend real:
+//   · Tras crear/editar/eliminar, vuelve a consultar la lista (GET) y re-renderiza
+//     la tabla en lugar de manipular el DOM y `products` a mano
+//     (eso es lo que hacen appendRowsToInventoryTable y syncSavedProduct).
+//   · Los ids de variantes/ítems los asigna el servidor; la respuesta del PUT/POST
+//     reemplaza el sellado local con crypto.randomUUID() de mockUpdateProduct.
+//   · Los errores del servidor (409/422) se muestran con showBackendError / showErrors.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** Simula GET /api/products: lee el JSON local. */
+function mockFetchProducts() {
+    return fetch('../data/inventario.json').then(response => response.json());
+}
+
+/** Simula POST /api/products: registra el payload y agrega la fila a la tabla. */
+function mockCreateProduct(payload) {
+    console.log('[ShoeStock] Payload a enviar a POST /api/products:', JSON.stringify(payload, null, 2));
+    appendRowsToInventoryTable(payload);
+}
+
+/** Simula PUT /api/products/{id}: registra el payload y "persiste" los cambios en memoria. */
+function mockUpdateProduct(payload) {
+    console.log('[ShoeStock] Payload a enviar a PUT /api/products/' + currentProduct.id + ':', JSON.stringify(payload, null, 2));
+    // Simulate success: stamp serverIds on new variants/items and update originalStock/originalImageUrl
+    for (const variant of formState.variants) {
+        if (!variant.serverId) {
+            variant.serverId = crypto.randomUUID(); // local stand-in until real backend assigns one
+        }
+        for (const item of Object.values(variant.sizes)) {
+            if (!item.serverId) {
+                item.serverId = crypto.randomUUID();
+            }
+            item.originalStock = parseInt(item.stock) || 0;
+        }
+        variant.originalImageUrl = variant.imagePreview;
+    }
+    syncSavedProduct();
+}
+
+/** Simula DELETE /api/products/{id}: borrado lógico en memoria y quita la fila. */
+function mockDeleteProduct(product) {
+    console.log('[ShoeStock] DELETE /api/products/' + product.id);
+    const inArray = products.find(p => p.id === product.id);
+    if (inArray) inArray.is_active = false;
+    document.querySelector(`[data-product-id="${product.id}"]`)?.closest('tr')?.remove();
+}
+
+// ─── Sync saved product (simula la re-consulta tras guardar) ──────────────────
+
+function syncSavedProduct() {
+    const nameInput = document.getElementById('modelName');
+    const categorySelect = document.getElementById('modelCategory');
+    const name = nameInput?.value.trim() ?? currentProduct.name;
+    const category_id = parseInt(categorySelect?.value) || currentProduct.category_id;
+
+    const variants = formState.variants.map(variant => ({
+        id: variant.serverId,
+        color: variant.color,
+        image_url: variant.originalImageUrl ?? null,
+        items: Object.entries(variant.sizes).map(([size, item]) => ({
+            id: item.serverId,
+            size,
+            barcode: item.barcode,
+            purchase_price: Number(item.buy),
+            sale_price: Number(item.sell),
+            stock: parseInt(item.stock) || 0,
+        })),
+    }));
+
+    const updated = { ...currentProduct, name, category_id, variants };
+    currentProduct = updated;
+    const idx = products.findIndex(p => p.id === updated.id);
+    if (idx !== -1) products[idx] = updated;
+
+    // Update the table row text (name + category)
+    const row = document.querySelector(`[data-product-id="${updated.id}"]`)?.closest('tr');
+    if (row) {
+        const categoryName = CATEGORIES.find(c => c.id === category_id)?.name ?? `Categoría ${category_id}`;
+        row.cells[0].textContent = name;
+        row.cells[1].textContent = categoryName;
+    }
+}
+
+// TODO: invocar cuando exista el backend (409 STOCK_CHANGED)
+function showBackendError(error) {
+    if (error.code === 'STOCK_CHANGED') {
+        showErrors(['El stock cambió mientras editabas. Cierra y vuelve a abrir el producto para ver los datos actuales.']);
+    }
+}
+
+/** Agrega una fila al inventario visible luego de guardar un producto. */
+function appendRowsToInventoryTable(payload) {
+    const tableBody = document.querySelector('.table-section table tbody');
+    if (!tableBody) return;
+
+    const categoryNames = Object.fromEntries(CATEGORIES.map(category => [category.id, category.name]));
+    const categoryName = categoryNames[payload.category_id] ?? `Categoría ${payload.category_id}`;
+
+    const SVG_VER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+    </svg>`;
+
+    const SVG_EDITAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>`;
+
+    const SVG_ELIMINAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+        <path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/>
+        <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1 -12"/>
+        <path d="M9 7v-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>
+    </svg>`;
+
+    const row = document.createElement('tr');
+    row.innerHTML = `
+        <td>${payload.name}</td>
+        <td>${categoryName}</td>
+        <td class="actions-cell">
+            <button class="btn-icon-sm" title="Ver detalle" aria-label="Ver detalle de ${payload.name}">
+                ${SVG_VER}
+            </button>
+            <button class="btn-icon-sm" title="Editar" aria-label="Editar ${payload.name}">
+                ${SVG_EDITAR}
+            </button>
+            <button class="btn-icon-sm danger" title="Eliminar" aria-label="Eliminar ${payload.name}">
+                ${SVG_ELIMINAR}
+            </button>
+        </td>`;
+    tableBody.appendChild(row);
+}

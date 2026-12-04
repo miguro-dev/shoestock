@@ -11,6 +11,7 @@
 4. [Diagrama Entidad-Relación](#4-diagrama-entidad-relación)
 5. [Diccionario de Datos](#5-diccionario-de-datos)
 6. [Script DDL](#6-script-ddl)
+7. [Integración Frontend ↔ Backend](#7-integración-frontend--backend)
 
 ---
 
@@ -389,3 +390,95 @@ CREATE INDEX idx_cash_movements_user ON cash_movements(user_id);
 CREATE INDEX idx_return_details_sale_detail ON return_details(sale_detail_id);
 CREATE INDEX idx_return_details_user ON return_details(user_id);
 ```
+
+---
+
+## 7. Integración Frontend ↔ Backend
+
+Estado actual: el front está completo para **registrar, ver, editar y eliminar (desactivar)** calzado, pero **todavía no hay backend**. Todo lo que simula al servidor está aislado al final de `js/logica-registro-calzado.js`, bajo el bloque `MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API`. El resto del archivo (formulario, modos vista/edición, validaciones, construcción del payload) no debe cambiar al conectar la API, salvo que cambie el contrato.
+
+### 7.1 Funciones mock a reemplazar
+
+| Función mock | Endpoint a usar | Qué hace hoy | Qué debe hacer con el backend |
+|---|---|---|---|
+| `mockFetchProducts()` | `GET /api/products` | Lee `data/inventario.json` | Devolver los productos **activos** con variantes e ítems anidados (mismo formato del JSON) |
+| `mockCreateProduct(payload)` | `POST /api/products` | Imprime el payload y agrega una fila a la tabla (`appendRowsToInventoryTable`) | Enviar el payload, esperar la respuesta y volver a consultar la lista |
+| `mockUpdateProduct(payload)` | `PUT /api/products/{id}` | Imprime el payload, sella ids locales (`crypto.randomUUID()`) en lo nuevo y actualiza el producto en memoria (`syncSavedProduct`) | Enviar el payload, usar los ids devueltos y volver a consultar la lista |
+| `mockDeleteProduct(product)` | `DELETE /api/products/{id}` | Marca `is_active = false` en memoria y quita la fila | Borrado **lógico** (`is_active = FALSE`, ver 2.4) y volver a consultar la lista |
+
+Funciones auxiliares que también se eliminan o se simplifican al conectar el backend: `appendRowsToInventoryTable`, `syncSavedProduct` (ambas existen solo para reflejar cambios sin re-consultar) y `showBackendError` (ya está lista para mostrar los errores del servidor).
+
+Además, la lista de categorías (`CATEGORIES` en el JS y las `<option>` del `<select>` en `html/inventario.html`) está fija; debe cargarse desde `GET /api/categories`.
+
+### 7.2 Contrato del payload
+
+**Crear (`POST /api/products`)**: sin ids.
+
+```json
+{
+  "name": "Air Runner 2000",
+  "category_id": 1,
+  "variants": [
+    {
+      "color": "Negro / Rojo",
+      "image_url": null,
+      "items": [
+        { "size": "40.5", "barcode": "7891234560010", "purchase_price": 45000, "sale_price": 75000, "stock": 5 }
+      ]
+    }
+  ]
+}
+```
+
+**Editar (`PUT /api/products/{id}`)**: lo existente lleva `id`; lo nuevo no.
+
+```json
+{
+  "id": 1,
+  "name": "Air Runner 2000",
+  "category_id": 1,
+  "variants": [
+    {
+      "id": 1,
+      "color": "Negro / Rojo",
+      "image_url": null,
+      "items": [
+        { "id": 1, "size": "40", "barcode": "7891234560001", "purchase_price": 45000, "sale_price": 75000, "stock": 11, "expected_stock": 8 },
+        { "id": 3, "size": "41", "barcode": "7891234560002", "purchase_price": 45000, "sale_price": 75000 },
+        { "size": "43", "barcode": "7891234560099", "purchase_price": 45000, "sale_price": 75000, "stock": 4 }
+      ]
+    }
+  ]
+}
+```
+
+Reglas para el backend:
+
+- **Ids:** un `id` presente significa "actualizar esa fila"; sin `id` significa "insertar". El front nunca envía ids inventados para lo nuevo.
+- **Nada existente se elimina desde el front:** en edición no se pueden quitar colores ni tallas ya registradas. Si ya no se usan, la forma de retirarlos es desactivar (ver 2.4).
+- **Stock con control de concurrencia:**
+  - Ítem existente **sin** `stock` → el front no lo cambió; el backend **no debe tocar** su stock (puede haber cambiado por ventas mientras se editaba).
+  - Ítem existente **con** `stock` y `expected_stock` → el backend actualiza solo si el stock actual es igual a `expected_stock` (comparación y actualización en una sola sentencia, p. ej. `UPDATE ... WHERE id = ? AND stock = ?`). Si no coincide, responde **`409`** con código `STOCK_CHANGED` y no guarda nada (la operación es transaccional).
+  - Ítem nuevo → `stock` obligatorio, entero ≥ 0.
+- **Imagen:** `image_url` viaja `null` hasta que exista el endpoint de subida de fotos. Para colores existentes sin foto nueva, el front reenvía la URL que ya tenía.
+- **Código de barras:** el front lo autogenera (EAN-13 simulado) y el usuario puede cambiarlo por el real; el backend debe validar que sea **único** (restricción `UNIQUE` de `product_items.barcode`) y responder `409` indicando cuál está repetido. En edición, el de un ítem existente es de solo lectura.
+- **Transaccionalidad:** crear o editar un modelo toca `products`, `product_variants` y `product_items` en **una sola transacción**.
+- **Precios:** el cambio de precio en un ítem existente es válido; las ventas pasadas no se alteran porque `sale_details` congela el precio (ver 2.3).
+
+### 7.3 Errores que el front ya sabe mostrar
+
+| Código | Causa | Mensaje en el front |
+|---|---|---|
+| `409 STOCK_CHANGED` | `expected_stock` no coincide con el stock actual | "El stock cambió mientras editabas. Cierra y vuelve a abrir el producto para ver los datos actuales." (`showBackendError`) |
+| `409` | Código de barras o color repetido en el modelo | Mostrar en la lista de errores de la modal (`showErrors`) |
+| `422` | Validación (precios ≤ 0, stock negativo, talla inválida) | Mostrar en la lista de errores de la modal (`showErrors`) |
+
+`showBackendError` hoy solo contempla `STOCK_CHANGED`; los demás códigos deben agregarse cuando el backend defina sus respuestas.
+
+### 7.4 Pasos sugeridos para conectar
+
+1. Implementar los 4 endpoints de 7.1 (más `GET /api/categories`) con los permisos del rol `ADMIN` (ver 3.1).
+2. Reemplazar cada función `mock*` por su llamada real. Ninguna otra función debe cambiar de firma.
+3. En el éxito de crear, editar o eliminar: volver a ejecutar `GET /api/products` y re-renderizar la tabla; con eso se eliminan `appendRowsToInventoryTable` y `syncSavedProduct`.
+4. Invocar `showBackendError(error)` desde el `catch` del guardado y de las demás operaciones.
+5. Eliminar `data/inventario.json` cuando ya nada lo use.
