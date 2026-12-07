@@ -1205,5 +1205,5 @@ main> :nth-child(1) {
     cursor: default;
 }
 
-/* ─── Atributo hidden: fuerza display:none sobre cualquier regla de clase ─── */
-[hidden] { display: none !important; }
+/* ─── Atributo hidden: va al final del archivo para ganar a las reglas de una sola clase ─── */
+[hidden] { display: none; }
