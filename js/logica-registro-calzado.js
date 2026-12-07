@@ -366,7 +366,7 @@ function trapFocus(event) {
 function updateSamePriceRowVisibility() {
     if (!samePriceRow) return;
     const hasSizes = formState.variants.some(variant => Object.keys(variant.sizes).length > 0);
-    samePriceRow.style.display = hasSizes ? 'flex' : 'none';
+    samePriceRow.hidden = !hasSizes;
 }
 
 // ─── Footer summary ───────────────────────────────────────────────────────────
@@ -1205,19 +1205,9 @@ function applyModeToModal() {
     const saveBtn = document.getElementById('btnSaveFootwear');
     const switchBtn = document.getElementById('btnSwitchToEdit');
     const cancelBtn = document.getElementById('btnCancelEdit');
-    if (currentMode === 'view') {
-        saveBtn?.setAttribute('hidden', '');
-        switchBtn?.removeAttribute('hidden');
-        cancelBtn?.setAttribute('hidden', '');
-    } else if (currentMode === 'edit') {
-        saveBtn?.removeAttribute('hidden');
-        switchBtn?.setAttribute('hidden', '');
-        cancelBtn?.removeAttribute('hidden');
-    } else {
-        saveBtn?.removeAttribute('hidden');
-        switchBtn?.setAttribute('hidden', '');
-        cancelBtn?.setAttribute('hidden', '');
-    }
+    saveBtn.hidden = currentMode === 'view';
+    switchBtn.hidden = currentMode !== 'view';
+    cancelBtn.hidden = currentMode !== 'edit';
 
     const body = document.querySelector('.footwear-modal-body');
     if (!body) return;

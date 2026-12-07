@@ -1196,7 +1196,7 @@ main> :nth-child(1) {
 .footwear-modal[data-mode="view"] #samePriceRow,
 .footwear-modal[data-mode="view"] [data-action="remove-color"],
 .footwear-modal[data-mode="view"] [data-action="duplicate-color"] {
-    display: none !important;
+    display: none;
 }
 
 /* ─── Modo view: campos deshabilitados ─── */
