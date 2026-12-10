@@ -1233,6 +1233,8 @@ function loadProductIntoView() {
     renderEntireForm();
     applyModeToModal();
     initialSnapshot = getFormSnapshot();
+    confirmOverlay.classList.remove('active'); // may come from the "discard changes" confirmation
+    document.getElementById('btnSwitchToEdit')?.focus();
 }
 
 // ─── Global event listeners ───────────────────────────────────────────────────
