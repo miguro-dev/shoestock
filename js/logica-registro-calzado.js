@@ -13,37 +13,12 @@
  *   a normal listener since it is outside #colorList.
  */
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-/** Default visible size range (chips shown without expanding). */
-const VISIBLE_SIZE_MIN = 35;
-const VISIBLE_SIZE_MAX = 44;
-
-/**
- * Full size range (visible when expanding with "Ver más tallas").
- * The half size of the maximum (FULL_SIZE_MAX + 0.5) is not offered.
- */
-const FULL_SIZE_MIN = 20;
-const FULL_SIZE_MAX = 45;
-
-/** Every whole size of the full range. */
-const WHOLE_SIZES = Array.from({ length: FULL_SIZE_MAX - FULL_SIZE_MIN + 1 }, (_, index) => index + FULL_SIZE_MIN);
-
-/** Fields of a size item that are edited from the table. */
-const TABLE_FIELDS = ['stock', 'buy', 'sell', 'barcode'];
-
-const CATEGORIES = [
-    { id: 1, name: 'Deportivo' },
-    { id: 2, name: 'Casual' },
-    { id: 3, name: 'Formal' },
-    { id: 4, name: 'Sandalia' },
-    { id: 5, name: 'Bota' },
-    { id: 6, name: 'Infantil' },
-];
+import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './inventario/constants.js';
+import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './inventario/sizes.js';
+import { generateBarcodeAvoiding } from './inventario/barcode.js';
 
 // ─── Category filter and pagination ───────────────────────────────────────────
 
-const PAGE_SIZE = 5;
 let currentPage = 1;
 
 const categoryFilter = document.getElementById('categoryFilter');
@@ -126,24 +101,9 @@ function findVariant(variantId) {
 
 // ─── Barcode generation (simulated EAN-13) ────────────────────────────────────
 
-/** Valid EAN-13: 12 random digits + check digit. */
-function generateEan13() {
-    const digits = Array.from({ length: 12 }, () => Math.floor(Math.random() * 10));
-    const weightedSum = digits.reduce((sum, digit, index) => sum + (index % 2 === 0 ? digit : digit * 3), 0);
-    const checkDigit = (10 - (weightedSum % 10)) % 10;
-    return [...digits, checkDigit].join('');
-}
-
 /** Returns an EAN-13 that is not already used in the form. */
 function generateUniqueBarcode() {
     return generateBarcodeAvoiding(collectUsedBarcodes());
-}
-
-/** Returns an EAN-13 that is not in `usedBarcodes` (the caller adds it to the set when looping). */
-function generateBarcodeAvoiding(usedBarcodes) {
-    let barcode;
-    do { barcode = generateEan13(); } while (usedBarcodes.has(barcode));
-    return barcode;
 }
 
 /** Collects every barcode currently in the form state. */
@@ -155,21 +115,6 @@ function collectUsedBarcodes() {
         }
     }
     return barcodes;
-}
-
-// ─── Size formatting ──────────────────────────────────────────────────────────
-
-/** Canonical string "36.5" → display label "36½". */
-function formatSizeLabel(size) {
-    if (String(size).endsWith('.5')) {
-        return `${parseInt(size)}½`;
-    }
-    return String(size);
-}
-
-/** Sorts sizes numerically. */
-function sortSizes(sizes) {
-    return [...sizes].sort((a, b) => parseFloat(a) - parseFloat(b));
 }
 
 // ─── DOM references ───────────────────────────────────────────────────────────
@@ -471,19 +416,6 @@ function createColorCard(variant) {
 }
 
 // ─── Size selector ────────────────────────────────────────────────────────────
-
-/**
- * True if any selected size is outside the visible range (VISIBLE_SIZE_MIN–VISIBLE_SIZE_MAX).
- * In that case the rows must be shown expanded so no selected size stays hidden.
- * @param {Set<string>} selectedSizes
- */
-function hasSizesOutsideVisibleRange(selectedSizes) {
-    for (const size of selectedSizes) {
-        const wholePart = Math.floor(parseFloat(size));
-        if (wholePart < VISIBLE_SIZE_MIN || wholePart > VISIBLE_SIZE_MAX) return true;
-    }
-    return false;
-}
 
 function renderSizeSelector(variant) {
     const selectedSizes = new Set(Object.keys(variant.sizes));
