@@ -16,6 +16,10 @@
 import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './inventario/constants.js';
 import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './inventario/sizes.js';
 import { generateBarcodeAvoiding } from './inventario/barcode.js';
+import { escapeHtml } from './shared/sanitize.js';
+import { showToast } from './shared/toast.js';
+import { trapTab } from './shared/focus-trap.js';
+import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from './shared/icons.js';
 
 // ─── Category filter and pagination ───────────────────────────────────────────
 
@@ -128,7 +132,6 @@ const summaryElement = document.getElementById('formSummary');
 const errorListElement = document.getElementById('errorList');
 const errorItemsElement = document.getElementById('errorListItems');
 const saveButton = document.getElementById('btnSaveFootwear');
-const toastContainer = document.getElementById('toastContainer');
 
 // "Mismo precio para todas" — model-level shortcut
 const samePriceRow = document.getElementById('samePriceRow');
@@ -277,29 +280,9 @@ function trapFocus(event) {
         requestCloseModal();
         return;
     }
-    if (event.key !== 'Tab') return;
 
     // Pick the outermost visible dialog
-    const activeDialog = confirmOverlay.classList.contains('active') ? confirmOverlay : modalOverlay;
-    const focusableElements = [...activeDialog.querySelectorAll(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
-    )];
-
-    if (focusableElements.length === 0) return;
-    const first = focusableElements[0];
-    const last = focusableElements[focusableElements.length - 1];
-
-    if (event.shiftKey) {
-        if (document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        }
-    } else {
-        if (document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
-    }
+    trapTab(event, confirmOverlay.classList.contains('active') ? confirmOverlay : modalOverlay);
 }
 
 // ─── "Mismo precio para todas" visibility ─────────────────────────────────────
@@ -938,16 +921,6 @@ function buildPayload() {
     };
 }
 
-// ─── Toast ────────────────────────────────────────────────────────────────────
-
-function showToast(message, type = 'success') {
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    toast.textContent = message;
-    toastContainer.appendChild(toast);
-    setTimeout(() => toast.remove(), 3500);
-}
-
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
 function saveFootwear() {
@@ -982,39 +955,7 @@ function saveFootwear() {
 
 // ─── Inventory table ──────────────────────────────────────────────────────────
 
-// SVG: ojo (ver)
-const SVG_VER = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-    <circle cx="12" cy="12" r="3"/>
-</svg>`;
-
-// SVG: lápiz (editar)
-const SVG_EDITAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-</svg>`;
-
-// SVG: papelera (eliminar)
-const SVG_ELIMINAR = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
-    <path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/>
-    <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/>
-    <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/>
-</svg>`;
-
 let products = [];
-
-function escapeHtml(text) {
-    return String(text)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
 
 function createProductRow(producto) {
     const categoriaNombre = escapeHtml(
@@ -1029,15 +970,15 @@ function createProductRow(producto) {
         <td class="actions-cell">
             <button class="btn-icon-sm" title="Ver detalle" aria-label="Ver detalle de ${nombreEscapado}"
                 data-action="view" data-product-id="${producto.id}">
-                ${SVG_VER}
+                ${ICON_VIEW}
             </button>
             <button class="btn-icon-sm" title="Editar" aria-label="Editar ${nombreEscapado}"
                 data-action="edit" data-product-id="${producto.id}">
-                ${SVG_EDITAR}
+                ${ICON_EDIT}
             </button>
             <button class="btn-icon-sm danger" title="Eliminar" aria-label="Eliminar ${nombreEscapado}"
                 data-action="delete" data-product-id="${producto.id}">
-                ${SVG_ELIMINAR}
+                ${ICON_DELETE}
             </button>
         </td>
     `;
@@ -1082,16 +1023,7 @@ function trapDeleteConfirmFocus(event) {
         cancelDeleteConfirm();
         return;
     }
-    if (event.key !== 'Tab') return;
-    const focusableElements = [...confirmOverlay.querySelectorAll('button:not([disabled])')];
-    if (focusableElements.length === 0) return;
-    const first = focusableElements[0];
-    const last = focusableElements[focusableElements.length - 1];
-    if (event.shiftKey) {
-        if (document.activeElement === first) { event.preventDefault(); last.focus(); }
-    } else {
-        if (document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
+    trapTab(event, confirmOverlay, 'button:not([disabled])');
 }
 
 function cancelDeleteConfirm() {
