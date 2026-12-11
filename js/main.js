@@ -1,5 +1,6 @@
 /**
- * logica-registro-calzado.js  (version: event delegation ONLY)
+ * main.js  (version: event delegation ONLY)
+ * Entry point of inventario.html: the only script the page loads; everything else is imported.
  * Modal form to register footwear (3 levels: product → variant (color) → item (size)).
  *
  * Identifiers, HTML ids, CSS class names and data-attributes are all in English
@@ -13,13 +14,13 @@
  *   a normal listener since it is outside #colorList.
  */
 
-import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './constants.js';
-import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './sizes.js';
-import { generateBarcodeAvoiding } from './barcode.js';
-import { escapeHtml } from '../shared/sanitize.js';
-import { showToast } from '../shared/toast.js';
-import { trapTab } from '../shared/focus-trap.js';
-import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from '../shared/icons.js';
+import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './inventario/constants.js';
+import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './inventario/sizes.js';
+import { generateBarcodeAvoiding } from './inventario/barcode.js';
+import { escapeHtml } from './shared/sanitize.js';
+import { showToast } from './shared/toast.js';
+import { trapTab } from './shared/focus-trap.js';
+import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from './shared/icons.js';
 
 // ─── Category filter and pagination ───────────────────────────────────────────
 

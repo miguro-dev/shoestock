@@ -395,7 +395,7 @@ CREATE INDEX idx_return_details_user ON return_details(user_id);
 
 ## 7. Integración Frontend ↔ Backend
 
-Estado actual: el front está completo para **registrar, ver, editar y eliminar (desactivar)** calzado, pero **todavía no hay backend**. Todo lo que simula al servidor está aislado al final de `js/inventario/logica-registro-calzado.js`, bajo el bloque `MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API`. El resto del archivo (formulario, modos vista/edición, validaciones, construcción del payload) no debe cambiar al conectar la API, salvo que cambie el contrato.
+Estado actual: el front está completo para **registrar, ver, editar y eliminar (desactivar)** calzado, pero **todavía no hay backend**. Todo lo que simula al servidor está aislado al final de `js/main.js`, bajo el bloque `MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API`. El resto del archivo (formulario, modos vista/edición, validaciones, construcción del payload) no debe cambiar al conectar la API, salvo que cambie el contrato.
 
 ### 7.1 Funciones mock a reemplazar
 
