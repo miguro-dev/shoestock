@@ -13,13 +13,13 @@
  *   a normal listener since it is outside #colorList.
  */
 
-import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './inventario/constants.js';
-import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './inventario/sizes.js';
-import { generateBarcodeAvoiding } from './inventario/barcode.js';
-import { escapeHtml } from './shared/sanitize.js';
-import { showToast } from './shared/toast.js';
-import { trapTab } from './shared/focus-trap.js';
-import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from './shared/icons.js';
+import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_FIELDS, CATEGORIES, PAGE_SIZE } from './constants.js';
+import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './sizes.js';
+import { generateBarcodeAvoiding } from './barcode.js';
+import { escapeHtml } from '../shared/sanitize.js';
+import { showToast } from '../shared/toast.js';
+import { trapTab } from '../shared/focus-trap.js';
+import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from '../shared/icons.js';
 
 // ─── Category filter and pagination ───────────────────────────────────────────
 
