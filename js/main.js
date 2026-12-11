@@ -21,6 +21,7 @@ import { escapeHtml } from './shared/sanitize.js';
 import { showToast } from './shared/toast.js';
 import { trapTab } from './shared/focus-trap.js';
 import { ICON_VIEW, ICON_EDIT, ICON_DELETE } from './shared/icons.js';
+import './shared/page-avatar-element.js'
 
 // ─── Category filter and pagination ───────────────────────────────────────────
 
