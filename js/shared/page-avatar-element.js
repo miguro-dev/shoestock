@@ -4,22 +4,34 @@ class PageAvatar extends HTMLElement {
         this.attachShadow({ mode: 'open' })
     }
 
-    render() {
-        this.shadowRoot.innerHTML = `
-          <style>
-            img {
-              width: 40px;
-              height: 40px;
-              border-radius: 9999px;
-            }
-          </style>
+    createUrl(service, username) {
+      return `https://unavatar.io/${service}/${username}`
+    }
 
-          <img 
-            src="https://unavatar.io/github/miguro-dev" 
-            alt="Avatar" 
-            class="avatar"  
-          />
-        `
+    render() {
+      const username = this.getAttribute('username') ?? 'miguro-dev'
+      const service = this.getAttribute('service') ?? 'github'
+      const size = this.getAttribute('size') ?? '40'
+
+      const url = this.createUrl(service, username)
+
+      console.log(url)
+
+      this.shadowRoot.innerHTML = `
+        <style>
+          img {
+            width: ${size}px;
+            height: ${size}px;
+            border-radius: 9999px;
+          }
+        </style>
+
+        <img 
+          src="${url}" 
+          alt="Avatar de ${username}" 
+          class="avatar"  
+        />
+      `
     }
 
     connectedCallback() {
