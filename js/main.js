@@ -27,12 +27,14 @@ import './shared/page-avatar-element.js'
 
 let currentPage = 1;
 
+const productSearch = document.getElementById('productSearch');
 const categoryFilter = document.getElementById('categoryFilter');
 const prevPageButton = document.getElementById('btnPrevPage');
 const nextPageButton = document.getElementById('btnNextPage');
 
 categoryFilter.append(...CATEGORIES.map(category => new Option(category.name)));
 categoryFilter.addEventListener('change', () => goToPage(1));
+productSearch.addEventListener('input', () => goToPage(1));
 prevPageButton.addEventListener('click', () => goToPage(currentPage - 1));
 nextPageButton.addEventListener('click', () => goToPage(currentPage + 1));
 
@@ -41,10 +43,17 @@ function goToPage(page) {
     renderTablePage();
 }
 
-/** Shows only the rows of the current page among those matching the selected category. */
+/** Lowercase and without accents, so "cafe" finds "Café". */
+const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Shows only the rows of the current page among those matching the selected category and the search text. */
 function renderTablePage() {
     const rows = [...document.querySelectorAll('.table-section tbody tr')];
-    const matches = rows.filter(row => !categoryFilter.value || row.cells[1].textContent.trim() === categoryFilter.value);
+    const searchText = normalize(productSearch.value);
+    const matches = rows.filter(row =>
+        (!categoryFilter.value || row.cells[1].textContent.trim() === categoryFilter.value) &&
+        normalize(row.cells[0].textContent).includes(searchText)
+    );
     const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
     currentPage = Math.min(currentPage, totalPages);
     const visible = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
