@@ -996,33 +996,39 @@ function createProductRow(producto) {
     return tr;
 }
 
+const inventoryTableBody = document.querySelector('.table-section table tbody');
+
+/** Draws a row for every active product and shows the first page. */
+function renderProductRows() {
+    inventoryTableBody.innerHTML = '';
+    products
+        .filter(producto => producto.is_active !== false)
+        .forEach(producto => inventoryTableBody.appendChild(createProductRow(producto)));
+    renderTablePage();
+}
+
+// One delegated listener for the whole table: registered once, so redrawing the rows never duplicates it
+inventoryTableBody.addEventListener('click', event => {
+    const button = event.target.closest('[data-action][data-product-id]');
+    if (!button) return;
+
+    const { action, productId } = button.dataset;
+
+    const producto = products.find(p => String(p.id) === productId);
+    if (!producto) return;
+
+    if (action === 'delete') {
+        requestDeleteProduct(producto, button);
+        return;
+    }
+
+    openModalWithProduct(structuredClone(producto), action === 'view' ? 'view' : 'edit', button);
+});
+
 mockFetchProducts() // ← backend: GET /api/products
     .then(productosJson => {
         products = productosJson;
-        const tbody = document.querySelector('.table-section table tbody');
-        tbody.innerHTML = '';
-
-        products
-            .filter(producto => producto.is_active !== false)
-            .forEach(producto => tbody.appendChild(createProductRow(producto)));
-        renderTablePage();
-
-        tbody.addEventListener('click', event => {
-            const button = event.target.closest('[data-action][data-product-id]');
-            if (!button) return;
-
-            const { action, productId } = button.dataset;
-
-            const producto = products.find(p => String(p.id) === productId);
-            if (!producto) return;
-
-            if (action === 'delete') {
-                requestDeleteProduct(producto, button);
-                return;
-            }
-
-            openModalWithProduct(structuredClone(producto), action === 'view' ? 'view' : 'edit', button);
-        });
+        renderProductRows();
     });
 
 // ─── Delete product ───────────────────────────────────────────────────────────
