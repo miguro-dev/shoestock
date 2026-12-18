@@ -18,6 +18,8 @@ import { VISIBLE_SIZE_MIN, VISIBLE_SIZE_MAX, FULL_SIZE_MAX, WHOLE_SIZES, TABLE_F
 import { formatSizeLabel, sortSizes, hasSizesOutsideVisibleRange } from './inventario/sizes.js';
 import { generateBarcodeAvoiding } from './inventario/barcode.js';
 import { mockFetchProducts, mockCreateProduct, mockUpdateProduct, mockDeleteProduct } from './inventario/mock-api.js';
+import { validateForm } from './inventario/validation.js';
+import { buildPayload } from './inventario/payload.js';
 import { escapeHtml } from './shared/sanitize.js';
 import { showToast } from './shared/toast.js';
 import { trapTab } from './shared/focus-trap.js';
@@ -781,74 +783,6 @@ function removeVariant(variantId) {
     updateSummary();
 }
 
-// ─── Validation ───────────────────────────────────────────────────────────────
-
-function validateForm() {
-    const errors = [];
-    const modelName = document.getElementById('modelName')?.value.trim();
-    const categoryId = document.getElementById('modelCategory')?.value;
-
-    if (!modelName) errors.push('El nombre del modelo es obligatorio.');
-    if (!categoryId) errors.push('La categoría es obligatoria.');
-
-    if (formState.variants.length === 0) {
-        errors.push('Debe agregar al menos un color.');
-    }
-
-    // Unique color names (case-insensitive)
-    const colorNames = formState.variants.map(variant =>
-        getColorNameInput(variant.id)?.value.trim().toLowerCase() || ''
-    );
-
-    const seenColorNames = new Set();
-    colorNames.forEach((name, index) => {
-        if (!name) {
-            errors.push(`Color #${index + 1}: el nombre del color es obligatorio.`);
-        } else if (seenColorNames.has(name)) {
-            errors.push(`Color "${formState.variants[index].color || name}": nombre duplicado dentro del modelo.`);
-        } else {
-            seenColorNames.add(name);
-        }
-    });
-
-    // Sizes, prices and barcodes per color
-    const seenBarcodes = new Set();
-    for (const variant of formState.variants) {
-        const colorName = getColorNameInput(variant.id)?.value.trim() || `(sin nombre)`;
-        const sizes = Object.keys(variant.sizes);
-
-        if (sizes.length === 0) {
-            errors.push(`Color "${colorName}": debe tener al menos una talla.`);
-            continue;
-        }
-
-        for (const size of sizes) {
-            const item = variant.sizes[size];
-            const label = `Color "${colorName}", talla ${formatSizeLabel(size)}`;
-
-            const stock = parseInt(item.stock);
-            if (isNaN(stock) || stock < 0) {
-                errors.push(`${label}: el stock debe ser un número entero ≥ 0.`);
-            }
-
-            // Prices are always required per size
-            const buy = parseFloat(item.buy);
-            const sell = parseFloat(item.sell);
-            if (!buy || buy <= 0) errors.push(`${label}: falta precio de compra.`);
-            if (!sell || sell <= 0) errors.push(`${label}: falta precio de venta.`);
-
-            if (!item.barcode) {
-                errors.push(`${label}: falta código de barras.`);
-            } else if (seenBarcodes.has(item.barcode)) {
-                errors.push(`Código de barras "${item.barcode}" está duplicado.`);
-            } else {
-                seenBarcodes.add(item.barcode);
-            }
-        }
-    }
-
-    return errors;
-}
 
 function showErrors(errors) {
     errorListElement.classList.add('visible');
@@ -862,76 +796,6 @@ function hideErrors() {
     errorItemsElement.innerHTML = '';
 }
 
-// ─── Payload ──────────────────────────────────────────────────────────────────
-
-function buildPayload() {
-    const modelName = document.getElementById('modelName')?.value.trim();
-    const categoryId = parseInt(document.getElementById('modelCategory')?.value);
-
-    if (currentMode === 'edit') {
-        const variants = formState.variants.map(variant => {
-            const colorName = getColorNameInput(variant.id)?.value.trim() || '';
-            const items = sortSizes(Object.keys(variant.sizes)).map(size => {
-                const item = variant.sizes[size];
-                const base = {
-                    size,
-                    barcode: item.barcode,
-                    purchase_price: parseFloat(item.buy),
-                    sale_price: parseFloat(item.sell),
-                };
-                if (item.serverId) {
-                    base.id = item.serverId;
-                    const currentStock = parseInt(item.stock) || 0;
-                    if (currentStock !== item.originalStock) {
-                        base.stock = currentStock;
-                        base.expected_stock = item.originalStock;
-                    }
-                } else {
-                    base.stock = parseInt(item.stock) || 0;
-                }
-                return base;
-            });
-            const variantPayload = {
-                color: colorName,
-                image_url: variant.imageFile ? null : variant.originalImageUrl ?? null,
-                items,
-            };
-            if (variant.serverId) variantPayload.id = variant.serverId;
-            return variantPayload;
-        });
-        return {
-            id: currentProduct.id,
-            name: modelName,
-            category_id: categoryId,
-            variants,
-        };
-    }
-
-    const variants = formState.variants.map(variant => {
-        const colorName = getColorNameInput(variant.id)?.value.trim() || '';
-        const items = sortSizes(Object.keys(variant.sizes)).map(size => {
-            const item = variant.sizes[size];
-            return {
-                size,
-                barcode: item.barcode,
-                purchase_price: parseFloat(item.buy),
-                sale_price: parseFloat(item.sell),
-                stock: parseInt(item.stock) || 0,
-            };
-        });
-        return {
-            color: colorName,
-            image_url: null, // no upload backend yet, the URL stays null
-            items,
-        };
-    });
-
-    return {
-        name: modelName,
-        category_id: categoryId,
-        variants,
-    };
-}
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
@@ -942,14 +806,19 @@ async function saveFootwear() {
         if (colorInput) variant.color = colorInput.value.trim();
     }
 
-    const errors = validateForm();
+    const fields = {
+        modelName: document.getElementById('modelName')?.value.trim(),
+        categoryId: document.getElementById('modelCategory')?.value,
+    };
+
+    const errors = validateForm(formState, fields);
     if (errors.length > 0) {
         showErrors(errors);
         return;
     }
 
     hideErrors();
-    const payload = buildPayload();
+    const payload = buildPayload(formState, { ...fields, mode: currentMode, productId: currentProduct?.id });
 
     if (currentMode === 'edit') {
         currentProduct = await mockUpdateProduct(payload); // ← backend: PUT /api/products/{id}
