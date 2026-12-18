@@ -395,18 +395,18 @@ CREATE INDEX idx_return_details_user ON return_details(user_id);
 
 ## 7. Integración Frontend ↔ Backend
 
-Estado actual: el front está completo para **registrar, ver, editar y eliminar (desactivar)** calzado, pero **todavía no hay backend**. Todo lo que simula al servidor está aislado al final de `js/main.js`, bajo el bloque `MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API`. El resto del archivo (formulario, modos vista/edición, validaciones, construcción del payload) no debe cambiar al conectar la API, salvo que cambie el contrato.
+Estado actual: el front está completo para **registrar, ver, editar y eliminar (desactivar)** calzado, pero **todavía no hay backend**. Todo lo que simula al servidor está aislado en `js/inventario/mock-api.js`, bajo el bloque `MOCK DEL BACKEND — REEMPLAZAR CUANDO EXISTA LA API`. El resto del código (formulario, modos vista/edición, validaciones, construcción del payload, tabla) no debe cambiar al conectar la API, salvo que cambie el contrato.
 
 ### 7.1 Funciones mock a reemplazar
 
 | Función mock | Endpoint a usar | Qué hace hoy | Qué debe hacer con el backend |
 |---|---|---|---|
-| `mockFetchProducts()` | `GET /api/products` | Lee `data/inventario.json` | Devolver los productos **activos** con variantes e ítems anidados (mismo formato del JSON) |
-| `mockCreateProduct(payload)` | `POST /api/products` | Imprime el payload y agrega una fila a la tabla (`appendRowsToInventoryTable`) | Enviar el payload, esperar la respuesta y volver a consultar la lista |
-| `mockUpdateProduct(payload)` | `PUT /api/products/{id}` | Imprime el payload, sella ids locales (`crypto.randomUUID()`) en lo nuevo y actualiza el producto en memoria (`syncSavedProduct`) | Enviar el payload, usar los ids devueltos y volver a consultar la lista |
-| `mockDeleteProduct(product)` | `DELETE /api/products/{id}` | Marca `is_active = false` en memoria y quita la fila | Borrado **lógico** (`is_active = FALSE`, ver 2.4) y volver a consultar la lista |
+| `mockFetchProducts()` | `GET /api/products` | Lee `data/inventario.json` una vez y lo guarda en memoria | Devolver los productos **activos** con variantes e ítems anidados (mismo formato del JSON) |
+| `mockCreateProduct(payload)` | `POST /api/products` | Imprime el payload y guarda el producto nuevo en memoria, con ids locales | Enviar el payload y esperar la respuesta (el front ya vuelve a consultar la lista con `refreshProducts`) |
+| `mockUpdateProduct(payload)` | `PUT /api/products/{id}` | Imprime el payload, aplica los cambios en memoria con ids locales y devuelve el producto actualizado | Enviar el payload y devolver el producto actualizado con los ids reales (el front ya vuelve a consultar la lista) |
+| `mockDeleteProduct(product)` | `DELETE /api/products/{id}` | Marca `is_active = false` en memoria | Borrado **lógico** (`is_active = FALSE`, ver 2.4); el front ya vuelve a consultar la lista |
 
-Funciones auxiliares que también se eliminan o se simplifican al conectar el backend: `appendRowsToInventoryTable`, `syncSavedProduct` (ambas existen solo para reflejar cambios sin re-consultar) y `showBackendError` (ya está lista para mostrar los errores del servidor).
+Auxiliar que se mantiene al conectar el backend: `showBackendError` (ya está lista para mostrar los errores del servidor). Las variables `serverProducts` y `newId` de `mock-api.js` se eliminan junto con el mock.
 
 Además, la lista de categorías (`CATEGORIES` en el JS y las `<option>` del `<select>` en `html/inventario.html`) está fija; debe cargarse desde `GET /api/categories`.
 
@@ -479,6 +479,6 @@ Reglas para el backend:
 
 1. Implementar los 4 endpoints de 7.1 (más `GET /api/categories`) con los permisos del rol `ADMIN` (ver 3.1).
 2. Reemplazar cada función `mock*` por su llamada real. Ninguna otra función debe cambiar de firma.
-3. En el éxito de crear, editar o eliminar: volver a ejecutar `GET /api/products` y re-renderizar la tabla; con eso se eliminan `appendRowsToInventoryTable` y `syncSavedProduct`.
+3. Tras crear, editar o eliminar, el front ya ejecuta `GET /api/products` y re-renderiza la tabla (`refreshProducts` en `main.js`); no hay que cambiar nada de eso.
 4. Invocar `showBackendError(error)` desde el `catch` del guardado y de las demás operaciones.
 5. Eliminar `data/inventario.json` cuando ya nada lo use.
