@@ -934,7 +934,7 @@ function buildPayload() {
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 
-function saveFootwear() {
+async function saveFootwear() {
     // Sync color names from the inputs to the state before validating
     for (const variant of formState.variants) {
         const colorInput = getColorNameInput(variant.id);
@@ -951,15 +951,15 @@ function saveFootwear() {
     const payload = buildPayload();
 
     if (currentMode === 'edit') {
-        mockUpdateProduct(payload); // ← backend: PUT /api/products/{id}
-        initialSnapshot = getFormSnapshot();
-        currentMode = 'view';
-        applyModeToModal();
+        currentProduct = await mockUpdateProduct(payload); // ← backend: PUT /api/products/{id}
+        await refreshProducts();
+        loadProductIntoView(); // the form is redrawn from what the server returned
         showToast('Cambios guardados exitosamente');
         return;
     }
 
-    mockCreateProduct(payload); // ← backend: POST /api/products
+    await mockCreateProduct(payload); // ← backend: POST /api/products
+    await refreshProducts();
     closeModal();
     showToast('Calzado registrado exitosamente');
 }
@@ -1025,11 +1025,11 @@ inventoryTableBody.addEventListener('click', event => {
     openModalWithProduct(structuredClone(producto), action === 'view' ? 'view' : 'edit', button);
 });
 
-mockFetchProducts() // ← backend: GET /api/products
-    .then(productosJson => {
-        products = productosJson;
-        renderProductRows();
-    });
+/** Asks the server for the list again and redraws the table: what runs after every create / edit / delete. */
+async function refreshProducts() {
+    products = await mockFetchProducts(); // ← backend: GET /api/products
+    renderProductRows();
+}
 
 // ─── Delete product ───────────────────────────────────────────────────────────
 
@@ -1063,10 +1063,11 @@ function requestDeleteProduct(product, trigger) {
     document.addEventListener('keydown', trapDeleteConfirmFocus);
 }
 
-function deactivateProduct(product) {
+async function deactivateProduct(product) {
     confirmOverlay.classList.remove('active');
     document.removeEventListener('keydown', trapDeleteConfirmFocus);
-    mockDeleteProduct(product); // ← backend: DELETE /api/products/{id} (soft delete)
+    await mockDeleteProduct(product); // ← backend: DELETE /api/products/{id} (soft delete)
+    await refreshProducts();
     const fallback = document.getElementById('btnAddProduct');
     (deleteTrigger?.isConnected ? deleteTrigger : fallback)?.focus();
     deleteTrigger = null;
@@ -1191,88 +1192,78 @@ document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
 //   mockDeleteProduct  → DELETE /api/products/{id}    (borrado lógico: is_active = FALSE)
 //
 // Al conectar el backend real:
-//   · Tras crear/editar/eliminar, vuelve a consultar la lista (GET) y re-renderiza
-//     la tabla en lugar de manipular el DOM y `products` a mano
-//     (eso es lo que hacen appendRowsToInventoryTable y syncSavedProduct).
+//   · Tras crear/editar/eliminar el front ya vuelve a consultar la lista (refreshProducts)
+//     y re-renderiza la tabla, así que esa parte no cambia.
 //   · Los ids de variantes/ítems los asigna el servidor; la respuesta del PUT/POST
-//     reemplaza el sellado local con crypto.randomUUID() de mockUpdateProduct.
+//     reemplaza los ids locales (newId) que genera el mock.
 //   · Los errores del servidor (409/422) se muestran con showBackendError / showErrors.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/** Simula GET /api/products: lee el JSON local. */
-function mockFetchProducts() {
-    return fetch('../data/inventario.json').then(response => response.json());
+// "Base de datos" en memoria: se carga una vez del JSON y la modifican crear/editar/eliminar,
+// así cada GET devuelve lo que dejaron las escrituras anteriores (como haría un servidor real).
+let serverProducts = null;
+
+const newId = () => crypto.randomUUID(); // id local hasta que el backend asigne los reales
+
+/** Simula GET /api/products: devuelve una copia de la "base de datos". */
+async function mockFetchProducts() {
+    serverProducts ??= await fetch('../data/inventario.json').then(response => response.json());
+    return structuredClone(serverProducts);
 }
 
-/** Simula POST /api/products: registra el payload y agrega la fila a la tabla. */
-function mockCreateProduct(payload) {
+/** Simula POST /api/products: guarda el producto nuevo y lo devuelve con sus ids. */
+async function mockCreateProduct(payload) {
     console.log('[ShoeStock] Payload a enviar a POST /api/products:', JSON.stringify(payload, null, 2));
-    appendRowsToInventoryTable(payload);
-}
-
-/** Simula PUT /api/products/{id}: registra el payload y "persiste" los cambios en memoria. */
-function mockUpdateProduct(payload) {
-    console.log('[ShoeStock] Payload a enviar a PUT /api/products/' + currentProduct.id + ':', JSON.stringify(payload, null, 2));
-    // Simulate success: stamp serverIds on new variants/items and update originalStock/originalImageUrl
-    for (const variant of formState.variants) {
-        if (!variant.serverId) {
-            variant.serverId = crypto.randomUUID(); // local stand-in until real backend assigns one
-        }
-        for (const item of Object.values(variant.sizes)) {
-            if (!item.serverId) {
-                item.serverId = crypto.randomUUID();
-            }
-            item.originalStock = parseInt(item.stock) || 0;
-        }
-        variant.originalImageUrl = variant.imagePreview;
-    }
-    syncSavedProduct();
-}
-
-/** Simula DELETE /api/products/{id}: borrado lógico en memoria y quita la fila. */
-function mockDeleteProduct(product) {
-    console.log('[ShoeStock] DELETE /api/products/' + product.id);
-    const inArray = products.find(p => p.id === product.id);
-    if (inArray) inArray.is_active = false;
-    document.querySelector(`[data-product-id="${product.id}"]`)?.closest('tr')?.remove();
-    renderTablePage();
-}
-
-// ─── Sync saved product (simula la re-consulta tras guardar) ──────────────────
-
-function syncSavedProduct() {
-    const nameInput = document.getElementById('modelName');
-    const categorySelect = document.getElementById('modelCategory');
-    const name = nameInput?.value.trim() ?? currentProduct.name;
-    const category_id = parseInt(categorySelect?.value) || currentProduct.category_id;
-
-    const variants = formState.variants.map(variant => ({
-        id: variant.serverId,
-        color: variant.color,
-        image_url: variant.originalImageUrl ?? null,
-        items: Object.entries(variant.sizes).map(([size, item]) => ({
-            id: item.serverId,
-            size,
-            barcode: item.barcode,
-            purchase_price: Number(item.buy),
-            sale_price: Number(item.sell),
-            stock: parseInt(item.stock) || 0,
+    await mockFetchProducts(); // asegura que la "base de datos" esté cargada
+    const product = {
+        ...payload,
+        id: newId(),
+        is_active: true,
+        variants: payload.variants.map(variant => ({
+            ...variant,
+            id: newId(),
+            items: variant.items.map(item => ({ ...item, id: newId() })),
         })),
-    }));
+    };
+    serverProducts.push(product);
+    return structuredClone(product);
+}
 
-    const updated = { ...currentProduct, name, category_id, variants };
-    currentProduct = updated;
-    const idx = products.findIndex(p => p.id === updated.id);
-    if (idx !== -1) products[idx] = updated;
+/** Simula PUT /api/products/{id}: aplica el payload y devuelve el producto tal como quedó. */
+async function mockUpdateProduct(payload) {
+    console.log('[ShoeStock] Payload a enviar a PUT /api/products/' + payload.id + ':', JSON.stringify(payload, null, 2));
+    await mockFetchProducts();
+    const stored = serverProducts.find(product => product.id === payload.id);
 
-    // Update the table row text (name + category)
-    const row = document.querySelector(`[data-product-id="${updated.id}"]`)?.closest('tr');
-    if (row) {
-        const categoryName = CATEGORIES.find(c => c.id === category_id)?.name ?? `Categoría ${category_id}`;
-        row.cells[0].textContent = name;
-        row.cells[1].textContent = categoryName;
-        renderTablePage();
-    }
+    const variants = payload.variants.map(variant => {
+        const storedVariant = stored.variants.find(v => v.id === variant.id);
+        return {
+            id: variant.id ?? newId(),
+            color: variant.color,
+            image_url: variant.image_url,
+            items: variant.items.map(item => {
+                const storedItem = storedVariant?.items.find(i => i.id === item.id);
+                return {
+                    id: item.id ?? newId(),
+                    size: item.size,
+                    barcode: item.barcode,
+                    purchase_price: item.purchase_price,
+                    sale_price: item.sale_price,
+                    stock: item.stock ?? storedItem.stock, // the payload only carries `stock` when it changed
+                };
+            }),
+        };
+    });
+
+    Object.assign(stored, { name: payload.name, category_id: payload.category_id, variants });
+    return structuredClone(stored);
+}
+
+/** Simula DELETE /api/products/{id}: borrado lógico. */
+async function mockDeleteProduct(product) {
+    console.log('[ShoeStock] DELETE /api/products/' + product.id);
+    await mockFetchProducts();
+    serverProducts.find(p => p.id === product.id).is_active = false;
 }
 
 // TODO: invocar cuando exista el backend (409 STOCK_CHANGED)
@@ -1282,19 +1273,7 @@ function showBackendError(error) {
     }
 }
 
-/** Agrega una fila al inventario visible luego de guardar un producto. */
-function appendRowsToInventoryTable(payload) {
-    const tableBody = document.querySelector('.table-section table tbody');
-    if (!tableBody) return;
+// ─── Initial load ─────────────────────────────────────────────────────────────
+// Last on purpose: it needs the mock's `let` variables above to be initialized.
 
-    // Ids locales hasta que el backend asigne los reales
-    const withId = data => ({ ...data, id: crypto.randomUUID() });
-    const product = withId({
-        ...payload,
-        is_active: true,
-        variants: payload.variants.map(variant => withId({ ...variant, items: variant.items.map(withId) })),
-    });
-    products.push(product);
-    tableBody.appendChild(createProductRow(product));
-    renderTablePage();
-}
+refreshProducts();
