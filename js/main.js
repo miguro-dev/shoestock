@@ -20,6 +20,10 @@ import { generateBarcodeAvoiding } from './inventario/barcode.js';
 import { mockFetchProducts, mockCreateProduct, mockUpdateProduct, mockDeleteProduct } from './inventario/mock-api.js';
 import { validateForm } from './inventario/validation.js';
 import { buildPayload } from './inventario/payload.js';
+import {
+    confirmOverlay, confirmKeepEditingButton, confirmDiscardButton,
+    openConfirm, closeConfirm, isConfirmOpen, runConfirmAction,
+} from './inventario/confirm.js';
 import { escapeHtml } from './shared/sanitize.js';
 import { showToast } from './shared/toast.js';
 import { trapTab } from './shared/focus-trap.js';
@@ -92,7 +96,6 @@ let formState = createInitialState();
 let currentMode = 'create';    // 'create' | 'view' | 'edit'
 let currentProduct = null;     // product object from the JSON / products array, or null
 let initialSnapshot = '';      // JSON snapshot of the form state at open/save time
-let confirmAction = closeModal; // function to call when the user confirms discard
 
 function createInitialState() {
     return {
@@ -152,11 +155,6 @@ const samePriceRow = document.getElementById('samePriceRow');
 const samePurchasePriceInput = document.getElementById('samePurchasePrice');
 const sameSalePriceInput = document.getElementById('sameSalePrice');
 const applysamePriceButton = document.getElementById('btnApplySamePrice');
-
-// Discard-confirmation mini-modal
-const confirmOverlay = document.getElementById('confirmOverlay');
-const confirmKeepEditingButton = document.getElementById('confirmKeepEditing');
-const confirmDiscardButton = document.getElementById('confirmDiscard');
 
 // ─── Open / close modal ───────────────────────────────────────────────────────
 
@@ -244,16 +242,6 @@ function getFormSnapshot() {
     });
 }
 
-function openConfirm({ title, text, keepLabel, okLabel, onOk }) {
-    document.querySelector('#confirmOverlay h4').textContent = title;
-    document.querySelector('#confirmOverlay p').textContent = text;
-    confirmKeepEditingButton.textContent = keepLabel;
-    confirmDiscardButton.textContent = okLabel;
-    confirmAction = onOk;
-    confirmOverlay.classList.add('active');
-    confirmDiscardButton.focus();
-}
-
 function requestCloseModal() {
     if (currentMode === 'view') { closeModal(); return; }
     if (formHasData()) {
@@ -272,7 +260,7 @@ function requestCloseModal() {
 
 function closeModal() {
     modalOverlay.classList.remove('active');
-    confirmOverlay.classList.remove('active');
+    closeConfirm();
     document.removeEventListener('keydown', trapFocus);
     elementFocusedBeforeOpen?.focus();
 }
@@ -296,7 +284,7 @@ function trapFocus(event) {
     }
 
     // Pick the outermost visible dialog
-    trapTab(event, confirmOverlay.classList.contains('active') ? confirmOverlay : modalOverlay);
+    trapTab(event, isConfirmOpen() ? confirmOverlay : modalOverlay);
 }
 
 // ─── "Mismo precio para todas" visibility ─────────────────────────────────────
@@ -914,7 +902,7 @@ function trapDeleteConfirmFocus(event) {
 }
 
 function cancelDeleteConfirm() {
-    confirmOverlay.classList.remove('active');
+    closeConfirm();
     document.removeEventListener('keydown', trapDeleteConfirmFocus);
     const fallback = document.getElementById('btnAddProduct');
     (deleteTrigger?.isConnected ? deleteTrigger : fallback)?.focus();
@@ -934,7 +922,7 @@ function requestDeleteProduct(product, trigger) {
 }
 
 async function deactivateProduct(product) {
-    confirmOverlay.classList.remove('active');
+    closeConfirm();
     document.removeEventListener('keydown', trapDeleteConfirmFocus);
     await mockDeleteProduct(product); // ← backend: DELETE /api/products/{id} (soft delete)
     await refreshProducts();
@@ -985,7 +973,7 @@ function loadProductIntoView() {
     renderEntireForm();
     applyModeToModal();
     initialSnapshot = getFormSnapshot();
-    confirmOverlay.classList.remove('active'); // may come from the "discard changes" confirmation
+    closeConfirm(); // may come from the "discard changes" confirmation
     document.getElementById('btnSwitchToEdit')?.focus();
 }
 
@@ -1026,10 +1014,10 @@ saveButton?.addEventListener('click', saveFootwear);
 // Discard-confirmation mini-modal
 confirmKeepEditingButton?.addEventListener('click', () => {
     if (deleteTrigger !== null) { cancelDeleteConfirm(); return; }
-    confirmOverlay.classList.remove('active');
+    closeConfirm();
     document.getElementById('modelName')?.focus();
 });
-confirmDiscardButton?.addEventListener('click', () => confirmAction());
+confirmDiscardButton?.addEventListener('click', runConfirmAction);
 
 document.getElementById('btnSwitchToEdit')?.addEventListener('click', switchToEditMode);
 
