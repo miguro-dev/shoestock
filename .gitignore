@@ -1,18 +1,15 @@
 # Ignorar todo por defecto
 *
 
-# Permitir las carpetas del proyecto
-!css/
-!css/**
-!html/
-!html/**
-!js/
-!js/**
-!data/
-!data/**
-
-# Permitir el propio .gitignore
+# Permitir archivos raíz del proyecto
 !.gitignore
+!README.md
+!AGENTS.md
 
-# Permitir el readme
-!readme.md
+# Permitir la versión vanilla y todo su contenido
+!vanilla-version/
+!vanilla-version/**
+
+# Permitir la versión React y todo su contenido
+!react-version/
+!react-version/**
