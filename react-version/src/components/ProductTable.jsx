@@ -1,3 +1,5 @@
+import { ProductRow } from './ProductRow.jsx'
+
 export function ProductTable() {
   return (
     <div className="table-section">
@@ -10,7 +12,9 @@ export function ProductTable() {
           </tr>
         </thead>
         <tbody>
-          {/* Aqui se cargan el inventario dinamicamente */}
+          <ProductRow name="Air Runner 2000" category="Deportivo" />
+          <ProductRow name="Botín de Cuero Classic" category="Casual" />
+          <ProductRow name="Sandalia Verano" category="Sandalia" />
         </tbody>
       </table>
     </div>
