@@ -1,4 +1,5 @@
 import { InventoryToolbar } from '../components/InventoryToolbar.jsx'
+import { Pagination } from '../components/Pagination.jsx'
 
 export function Inventory() {
   return (
@@ -24,11 +25,7 @@ export function Inventory() {
           </table>
         </div>
 
-        <div className="pagination">
-          <button className="btn-standard" id="btnPrevPage">Anterior</button>
-          <span id="pageInfo" aria-live="polite"></span>
-          <button className="btn-standard" id="btnNextPage">Siguiente</button>
-        </div>
+        <Pagination currentPage={1} totalPages={1} />
       </section>
     </main>
   )
