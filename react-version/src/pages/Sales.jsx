@@ -1,4 +1,4 @@
-function Sales() {
+export function Sales() {
   return (
     <main className="two-columns">
       <section>
@@ -65,5 +65,3 @@ function Sales() {
     </main>
   )
 }
-
-export default Sales

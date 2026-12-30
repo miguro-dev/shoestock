@@ -1,6 +1,6 @@
-import InventoryToolbar from '../components/InventoryToolbar.jsx'
+import { InventoryToolbar } from '../components/InventoryToolbar.jsx'
 
-function Inventory() {
+export function Inventory() {
   return (
     <main>
       <section>
@@ -33,5 +33,3 @@ function Inventory() {
     </main>
   )
 }
-
-export default Inventory

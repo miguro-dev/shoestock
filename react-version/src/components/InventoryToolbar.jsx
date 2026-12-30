@@ -1,4 +1,4 @@
-function InventoryToolbar() {
+export function InventoryToolbar() {
   return (
     <div className="config-toolbar">
       <form role="search">
@@ -36,5 +36,3 @@ function InventoryToolbar() {
     </div>
   )
 }
-
-export default InventoryToolbar

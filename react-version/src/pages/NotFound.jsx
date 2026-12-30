@@ -1,4 +1,4 @@
-function NotFound() {
+export function NotFound() {
   return (
     <main>
       <section>
@@ -9,5 +9,3 @@ function NotFound() {
     </main>
   )
 }
-
-export default NotFound

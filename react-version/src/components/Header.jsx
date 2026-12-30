@@ -1,4 +1,4 @@
-function Header() {
+export function Header() {
   const { pathname } = window.location
 
   return (
@@ -16,5 +16,3 @@ function Header() {
     </header>
   )
 }
-
-export default Header
