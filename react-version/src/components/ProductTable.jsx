@@ -1,6 +1,11 @@
+import { CATEGORIES } from '../data/categories.js'
 import { ProductRow } from './ProductRow.jsx'
 
-export function ProductTable() {
+function getCategoryName(categoryId) {
+  return CATEGORIES.find((category) => category.id === categoryId)?.name
+}
+
+export function ProductTable({ products }) {
   return (
     <div className="table-section">
       <table>
@@ -12,9 +17,13 @@ export function ProductTable() {
           </tr>
         </thead>
         <tbody>
-          <ProductRow name="Air Runner 2000" category="Deportivo" />
-          <ProductRow name="Botín de Cuero Classic" category="Casual" />
-          <ProductRow name="Sandalia Verano" category="Sandalia" />
+          {products.map((product) => (
+            <ProductRow
+              key={product.id}
+              name={product.name}
+              category={getCategoryName(product.category_id)}
+            />
+          ))}
         </tbody>
       </table>
     </div>

@@ -1,6 +1,7 @@
 import { InventoryToolbar } from '../components/InventoryToolbar.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 import { ProductTable } from '../components/ProductTable.jsx'
+import products from '../data/inventory.json'
 
 export function Inventory() {
   return (
@@ -11,7 +12,7 @@ export function Inventory() {
 
         <InventoryToolbar />
 
-        <ProductTable />
+        <ProductTable products={products} />
 
         <Pagination currentPage={1} totalPages={1} />
       </section>
