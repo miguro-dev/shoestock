@@ -12,10 +12,6 @@ export function Inventory() {
   const firstIndex = (currentPage - 1) * PAGE_SIZE
   const pageProducts = products.slice(firstIndex, firstIndex + PAGE_SIZE)
 
-  const handlePageChange = (page) => {
-    setCurrentPage(page)
-  }
-
   return (
     <main>
       <section>
@@ -29,7 +25,7 @@ export function Inventory() {
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
-          onPageChange={handlePageChange}
+          onPageChange={setCurrentPage}
         />
       </section>
     </main>
