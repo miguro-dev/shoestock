@@ -1,4 +1,4 @@
-export function Pagination({ currentPage = 1, totalPages = 1, onPageChange }) {
+export function Pagination({ currentPage = 1, totalPages = 1, onPageChange = () => {} }) {
   return (
     <div className="pagination">
       <button className="btn-standard" id="btnPrevPage" disabled={currentPage === 1} onClick={() => onPageChange(currentPage - 1)}>Anterior</button>
